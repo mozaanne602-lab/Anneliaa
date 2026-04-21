@@ -1,0 +1,447 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Clock, Star, Trash2, Play, ChefHat, RotateCcw, BookOpen, X, CheckCircle, AlertTriangle } from 'lucide-react';
+
+const INGREDIENTS = [
+  { id: 'nasi', name: 'Nasi Putih', emoji: '🍚', color: 'bg-gray-100' },
+  { id: 'bawang', name: 'Bawang', emoji: '🧅', color: 'bg-purple-100' },
+  { id: 'telur', name: 'Telur', emoji: '🥚', color: 'bg-orange-100' },
+  { id: 'kecap', name: 'Kecap Manis', emoji: '🍾', color: 'bg-amber-900 text-white' },
+  { id: 'ayam', name: 'Daging Ayam', emoji: '🍗', color: 'bg-orange-200' },
+  { id: 'kacang', name: 'Bumbu Kacang', emoji: '🥜', color: 'bg-yellow-700 text-white' },
+  { id: 'tusuk', name: 'Tusuk Sate', emoji: '🍢', color: 'bg-stone-200' },
+  { id: 'mie', name: 'Mie Kuning', emoji: '🍜', color: 'bg-yellow-200' },
+  { id: 'kuah', name: 'Kuah Kaldu', emoji: '🍲', color: 'bg-amber-100' },
+  { id: 'bakso', name: 'Bakso Sapi', emoji: '🥩', color: 'bg-red-200' },
+  { id: 'sayur', name: 'Sayuran', emoji: '🥬', color: 'bg-green-200' }
+];
+
+const STATIONS = [
+  { id: 'wajan', name: 'Wajan (Goreng)', emoji: '🍳', color: 'bg-slate-700 text-white' },
+  { id: 'bakaran', name: 'Alat Panggang', emoji: '🔥', color: 'bg-red-600 text-white' },
+  { id: 'panci', name: 'Panci (Rebus)', emoji: '🥘', color: 'bg-zinc-400' }
+];
+
+const RECIPES = [
+  {
+    id: 'nasgor',
+    name: 'Nasi Goreng',
+    emoji: '🍛',
+    station: 'wajan',
+    ingredients: ['nasi', 'bawang', 'telur', 'kecap'],
+    price: 20
+  },
+  {
+    id: 'sate',
+    name: 'Sate Ayam',
+    emoji: '🍡',
+    station: 'bakaran',
+    ingredients: ['ayam', 'kacang', 'tusuk', 'kecap'],
+    price: 30
+  },
+  {
+    id: 'bakso_kuah',
+    name: 'Bakso Kuah',
+    emoji: '🥣',
+    station: 'panci',
+    ingredients: ['kuah', 'mie', 'bakso', 'sayur'],
+    price: 25
+  },
+  {
+    id: 'mie_goreng',
+    name: 'Mie Goreng',
+    emoji: '🍝',
+    station: 'wajan',
+    ingredients: ['mie', 'bawang', 'telur', 'kecap'],
+    price: 20
+  }
+];
+
+const CUSTOMERS = ['👨🏽', '👩🏻', '👴🏽', '👵🏼', '👱🏽‍♂️', '👩🏽‍🦱'];
+
+export default function App() {
+  const [gameState, setGameState] = useState('menu'); // 'menu', 'playing', 'gameover'
+  const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(60);
+  
+  const [currentOrder, setCurrentOrder] = useState(null);
+  const [customerEmoji, setCustomerEmoji] = useState('👨🏽');
+  
+  const [selectedStation, setSelectedStation] = useState(null);
+  const [plate, setPlate] = useState([]);
+  
+  const [isCooking, setIsCooking] = useState(false);
+  const [feedback, setFeedback] = useState({ show: false, type: '', message: '' });
+  const [showRecipeBook, setShowRecipeBook] = useState(false);
+
+  // Timer logic
+  useEffect(() => {
+    let timer;
+    if (gameState === 'playing' && timeLeft > 0) {
+      timer = setInterval(() => {
+        setTimeLeft((prev) => prev - 1);
+      }, 1000);
+    } else if (timeLeft === 0 && gameState === 'playing') {
+      setGameState('gameover');
+    }
+    return () => clearInterval(timer);
+  }, [gameState, timeLeft]);
+
+  const generateNewOrder = useCallback(() => {
+    const randomRecipe = RECIPES[Math.floor(Math.random() * RECIPES.length)];
+    const randomCustomer = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+    setCurrentOrder(randomRecipe);
+    setCustomerEmoji(randomCustomer);
+    setPlate([]);
+    setSelectedStation(null);
+  }, []);
+
+  const startGame = () => {
+    setScore(0);
+    setTimeLeft(90); // 90 seconds per game
+    setGameState('playing');
+    generateNewOrder();
+  };
+
+  const handleIngredientClick = (id) => {
+    if (isCooking) return;
+    if (plate.length < 5) {
+      setPlate([...plate, id]);
+    }
+  };
+
+  const handleRemoveIngredient = (index) => {
+    if (isCooking) return;
+    const newPlate = [...plate];
+    newPlate.splice(index, 1);
+    setPlate(newPlate);
+  };
+
+  const showFeedback = (type, message) => {
+    setFeedback({ show: true, type, message });
+    setTimeout(() => {
+      setFeedback({ show: false, type: '', message: '' });
+    }, 1500);
+  };
+
+  const handleCook = () => {
+    if (!selectedStation) {
+      showFeedback('error', 'Pilih alat masak dulu!');
+      return;
+    }
+    if (plate.length === 0) {
+      showFeedback('error', 'Meja racik masih kosong!');
+      return;
+    }
+
+    setIsCooking(true);
+
+    // Simulate cooking time
+    setTimeout(() => {
+      setIsCooking(false);
+      
+      const plateSorted = [...plate].sort();
+      const recipeSorted = [...currentOrder.ingredients].sort();
+      
+      const isIngredientsMatch = JSON.stringify(plateSorted) === JSON.stringify(recipeSorted);
+      const isStationMatch = selectedStation === currentOrder.station;
+
+      if (isIngredientsMatch && isStationMatch) {
+        setScore((s) => s + currentOrder.price);
+        showFeedback('success', `Sempurna! +${currentOrder.price} Poin`);
+        generateNewOrder();
+      } else if (isIngredientsMatch && !isStationMatch) {
+        showFeedback('error', 'Bahan benar, tapi alat masak salah!');
+        setScore((s) => Math.max(0, s - 5));
+        setPlate([]);
+      } else {
+        showFeedback('error', 'Resep salah! Pelanggan kecewa.');
+        setScore((s) => Math.max(0, s - 5));
+        setPlate([]);
+      }
+    }, 1000);
+  };
+
+  const renderMenu = () => (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-orange-50 p-6 text-center">
+      <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full border-4 border-orange-200 relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-4 bg-red-600"></div>
+        <ChefHat className="w-24 h-24 text-orange-500 mx-auto mb-4" />
+        <h1 className="text-4xl font-extrabold text-gray-800 mb-2">Warung Nusantara</h1>
+        <p className="text-gray-600 mb-8 font-medium">Masak dan sajikan kuliner khas Indonesia sebelum waktu habis!</p>
+        
+        <button 
+          onClick={startGame}
+          className="w-full bg-orange-500 hover:bg-orange-600 text-white text-xl font-bold py-4 px-6 rounded-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 active:scale-95 shadow-lg shadow-orange-200"
+        >
+          <Play className="fill-current" />
+          Mulai Berjualan
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderGameOver = () => (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-orange-50 p-6 text-center">
+      <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full border-4 border-orange-200">
+        <Star className="w-24 h-24 text-yellow-400 mx-auto mb-4 fill-current" />
+        <h1 className="text-3xl font-bold text-gray-800 mb-2">Waktu Habis!</h1>
+        <p className="text-gray-600 mb-6">Penghasilan warungmu hari ini:</p>
+        
+        <div className="text-6xl font-black text-orange-500 mb-8">
+          {score} <span className="text-2xl text-gray-500 font-bold">Poin</span>
+        </div>
+        
+        <button 
+          onClick={startGame}
+          className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-6 rounded-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 shadow-lg"
+        >
+          <RotateCcw />
+          Main Lagi
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderRecipeBook = () => (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[80vh] overflow-y-auto shadow-2xl relative border-4 border-orange-300">
+        <div className="sticky top-0 bg-orange-50 border-b border-orange-200 p-4 flex justify-between items-center z-10">
+          <h2 className="text-2xl font-bold flex items-center gap-2 text-orange-800">
+            <BookOpen className="text-orange-600" />
+            Buku Resep Warung
+          </h2>
+          <button onClick={() => setShowRecipeBook(false)} className="p-2 hover:bg-orange-200 rounded-full text-orange-800 transition-colors">
+            <X />
+          </button>
+        </div>
+        <div className="p-6 grid gap-6 sm:grid-cols-2">
+          {RECIPES.map(recipe => (
+            <div key={recipe.id} className="bg-orange-50 rounded-2xl p-4 border border-orange-100 shadow-sm">
+              <div className="flex items-center gap-3 mb-3 border-b border-orange-200 pb-2">
+                <span className="text-4xl">{recipe.emoji}</span>
+                <div>
+                  <h3 className="font-bold text-lg text-gray-800">{recipe.name}</h3>
+                  <p className="text-sm text-gray-500 flex items-center gap-1">
+                    Alat: {STATIONS.find(s => s.id === recipe.station)?.emoji} {STATIONS.find(s => s.id === recipe.station)?.name}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {recipe.ingredients.map(ingId => {
+                  const ing = INGREDIENTS.find(i => i.id === ingId);
+                  return (
+                    <span key={ingId} className="px-2 py-1 bg-white border border-gray-200 rounded-lg text-sm flex items-center gap-1 shadow-sm">
+                      <span>{ing?.emoji}</span> {ing?.name}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderPlaying = () => (
+    <div className="min-h-screen bg-stone-100 flex flex-col font-sans">
+      {showRecipeBook && renderRecipeBook()}
+      
+      {/* Header Bar */}
+      <header className="bg-white shadow-sm p-4 flex justify-between items-center z-10 relative">
+        <div className="flex items-center gap-2">
+          <div className="bg-orange-100 p-2 rounded-lg text-orange-600">
+            <ChefHat size={24} />
+          </div>
+          <span className="font-bold text-xl hidden sm:inline text-gray-800">Warung Nusantara</span>
+        </div>
+        
+        <div className="flex gap-4 items-center">
+          <div className="flex flex-col items-center">
+            <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Skor</span>
+            <div className="flex items-center gap-1 bg-yellow-100 px-3 py-1 rounded-full text-yellow-700 font-black text-lg border border-yellow-200">
+              <Star size={16} className="fill-current" />
+              {score}
+            </div>
+          </div>
+          
+          <div className="flex flex-col items-center">
+            <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Sisa Waktu</span>
+            <div className={`flex items-center gap-1 px-3 py-1 rounded-full font-black text-lg border ${timeLeft <= 10 ? 'bg-red-100 text-red-600 border-red-200 animate-pulse' : 'bg-blue-100 text-blue-700 border-blue-200'}`}>
+              <Clock size={16} />
+              {timeLeft}s
+            </div>
+          </div>
+          
+          <button onClick={() => setShowRecipeBook(true)} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-600 transition-colors ml-2" title="Buku Resep">
+            <BookOpen size={24} />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Game Area */}
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        
+        {/* Left/Top Panel: Order & Stations */}
+        <div className="w-full md:w-1/3 bg-orange-50 p-4 flex flex-col gap-4 border-r border-orange-200 overflow-y-auto">
+          
+          {/* Customer Order Section */}
+          <div className="bg-white p-4 rounded-2xl shadow-sm border border-orange-100 relative">
+            <h2 className="text-sm font-bold text-gray-500 mb-3 uppercase tracking-wider">Pesanan Pelanggan</h2>
+            <div className="flex items-center gap-4">
+              <div className="text-6xl animate-bounce-slow">
+                {customerEmoji}
+              </div>
+              <div className="relative bg-orange-100 p-3 rounded-2xl rounded-tl-none flex-1 border border-orange-200">
+                {/* Speech Bubble Arrow */}
+                <div className="absolute -left-3 top-0 w-0 h-0 border-t-[12px] border-t-orange-100 border-l-[12px] border-l-transparent"></div>
+                <div className="absolute -left-3 top-0 w-0 h-0 border-t-[13px] border-t-orange-200 border-l-[13px] border-l-transparent -z-10 mt-[-1px] ml-[-1px]"></div>
+                
+                {currentOrder && (
+                  <div className="flex items-center gap-3">
+                    <span className="text-4xl drop-shadow-md">{currentOrder.emoji}</span>
+                    <span className="font-bold text-lg text-orange-900">{currentOrder.name}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Cooking Stations */}
+          <div className="flex-1">
+            <h2 className="text-sm font-bold text-gray-500 mb-3 uppercase tracking-wider">Pilih Alat Masak</h2>
+            <div className="grid grid-cols-1 gap-3">
+              {STATIONS.map((station) => (
+                <button
+                  key={station.id}
+                  onClick={() => !isCooking && setSelectedStation(station.id)}
+                  className={`relative overflow-hidden flex items-center p-4 rounded-2xl transition-all duration-200 ${
+                    selectedStation === station.id 
+                      ? 'ring-4 ring-orange-400 scale-[1.02] shadow-md bg-white' 
+                      : 'bg-white hover:bg-gray-50 border border-gray-200 opacity-90'
+                  }`}
+                >
+                  <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-3xl shadow-inner ${station.color}`}>
+                    {station.emoji}
+                  </div>
+                  <span className="ml-4 font-bold text-gray-700 text-lg">{station.name}</span>
+                  
+                  {selectedStation === station.id && (
+                    <div className="absolute top-2 right-2 text-orange-500">
+                      <CheckCircle size={20} className="fill-current text-orange-100" />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right/Bottom Panel: Ingredients & Prep Table */}
+        <div className="w-full md:w-2/3 p-4 md:p-6 flex flex-col gap-6 bg-stone-100 overflow-y-auto">
+          
+          {/* Ingredient Selection */}
+          <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-200">
+            <h2 className="text-sm font-bold text-gray-500 mb-4 uppercase tracking-wider flex justify-between items-center">
+              <span>Bahan-bahan ({plate.length}/5)</span>
+            </h2>
+            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+              {INGREDIENTS.map((ingredient) => (
+                <button
+                  key={ingredient.id}
+                  onClick={() => handleIngredientClick(ingredient.id)}
+                  disabled={plate.length >= 5 || isCooking}
+                  className={`flex flex-col items-center p-3 rounded-2xl transition-transform active:scale-95 ${ingredient.color} border border-black/5 hover:shadow-md disabled:opacity-50 disabled:hover:scale-100`}
+                >
+                  <span className="text-3xl mb-1 drop-shadow-sm">{ingredient.emoji}</span>
+                  <span className="text-xs font-bold text-center leading-tight opacity-90">{ingredient.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Prep Table / Plate */}
+          <div className="bg-stone-200 p-6 rounded-3xl flex-1 flex flex-col border-2 border-stone-300 border-dashed relative">
+            <h2 className="text-sm font-bold text-stone-500 mb-4 uppercase tracking-wider text-center">Meja Racik (Ketuk untuk batal)</h2>
+            
+            <div className="flex-1 flex justify-center items-center gap-2 flex-wrap min-h-[120px]">
+              {plate.length === 0 && (
+                <span className="text-stone-400 font-medium italic">Belum ada bahan yang dipilih...</span>
+              )}
+              {plate.map((ingId, idx) => {
+                const ing = INGREDIENTS.find(i => i.id === ingId);
+                return (
+                  <button 
+                    key={`${ingId}-${idx}`}
+                    onClick={() => handleRemoveIngredient(idx)}
+                    className="relative group animate-in slide-in-from-bottom-2 fade-in"
+                  >
+                    <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center text-4xl shadow-md border-4 border-stone-100 group-hover:border-red-200 transition-colors">
+                      {ing?.emoji}
+                    </div>
+                    <div className="absolute -top-2 -right-2 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-sm">
+                      <X size={14} />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => { setPlate([]); setSelectedStation(null); }}
+                disabled={isCooking || (plate.length === 0 && !selectedStation)}
+                className="flex items-center justify-center gap-2 px-6 py-4 bg-stone-300 hover:bg-stone-400 text-stone-700 font-bold rounded-2xl disabled:opacity-50 transition-colors"
+              >
+                <Trash2 size={20} />
+                <span className="hidden sm:inline">Buang</span>
+              </button>
+              
+              <button
+                onClick={handleCook}
+                disabled={isCooking || plate.length === 0}
+                className="flex-1 flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white font-extrabold text-lg py-4 px-6 rounded-2xl disabled:opacity-50 shadow-lg shadow-green-200 transition-transform active:scale-95"
+              >
+                {isCooking ? (
+                  <span className="animate-pulse">Sedang Memasak...</span>
+                ) : (
+                  <>
+                    <ChefHat size={24} />
+                    Masak & Sajikan!
+                  </>
+                )}
+              </button>
+            </div>
+            
+            {/* Feedback Overlay inside Prep Table */}
+            {feedback.show && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/80 rounded-3xl backdrop-blur-sm animate-in fade-in zoom-in-95 duration-200">
+                <div className={`flex flex-col items-center p-6 rounded-2xl shadow-xl ${feedback.type === 'success' ? 'bg-green-100 text-green-800 border-2 border-green-300' : 'bg-red-100 text-red-800 border-2 border-red-300'}`}>
+                  {feedback.type === 'success' ? <CheckCircle size={48} className="mb-2 text-green-600" /> : <AlertTriangle size={48} className="mb-2 text-red-600" />}
+                  <span className="font-bold text-xl text-center">{feedback.message}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+        </div>
+      </div>
+      
+      {/* CSS overrides for simple animations */}
+      <style dangerouslySetInnerHTML={{__html: `
+        .animate-bounce-slow {
+          animation: bounce 3s infinite;
+        }
+      `}} />
+    </div>
+  );
+
+  return (
+    <div className="w-full min-h-screen bg-gray-900 selection:bg-orange-200">
+      {gameState === 'menu' && renderMenu()}
+      {gameState === 'playing' && renderPlaying()}
+      {gameState === 'gameover' && renderGameOver()}
+    </div>
+  );
+}
